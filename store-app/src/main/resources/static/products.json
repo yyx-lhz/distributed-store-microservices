@@ -1,0 +1,12 @@
+[
+  { "id": 101, "name": "Apple iPhone 17",       "brand": "Apple",   "price": 999.0,  "stock": 50, "image": "iphone17.png" },
+  { "id": 102, "name": "Apple iPhone 17 Pro",   "brand": "Apple",   "price": 1199.0, "stock": 40, "image": "iphone17pro.png" },
+  { "id": 201, "name": "Samsung Galaxy S24",    "brand": "Samsung", "price": 899.0,  "stock": 70, "image": "galaxy.jpg" },
+  { "id": 202, "name": "Samsung Galaxy S24 Ultra","brand": "Samsung","price": 1299.0, "stock": 35, "image": "galaxy01.jpg" },
+  { "id": 301, "name": "Google Pixel 9",        "brand": "Google",  "price": 799.0,  "stock": 60, "image": "pixel.jpg" },
+  { "id": 302, "name": "Google Pixel 9 Pro",    "brand": "Google",  "price": 999.0,  "stock": 45, "image": "pixelpro.jpg" },
+  { "id": 401, "name": "OnePlus 12",            "brand": "OnePlus", "price": 749.0,  "stock": 55, "image": "oneplus.jpg" },
+  { "id": 501, "name": "Xiaomi 14",             "brand": "Xiaomi",  "price": 699.0,  "stock": 80, "image": "Xiaomi-14.jpg" },
+  { "id": 601, "name": "OPPO Find X7",          "brand": "OPPO",    "price": 899.0,  "stock": 50, "image": "x7.jpg" },
+  { "id": 701, "name": "Sony Xperia 1 VI",      "brand": "Sony",    "price": 1099.0, "stock": 25, "image": "vi.jpg" }
+]

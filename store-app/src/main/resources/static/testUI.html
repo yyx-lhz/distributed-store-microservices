@@ -1,0 +1,646 @@
+<!doctype html> 
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PhoneShop</title>
+  <script>const CONTEXT_PATH = '';</script>
+  <style>
+    :root{--ink:#1f2937;--muted:#6b7280;--bg:#f9fafb;--card:#fff;--pri:#2563eb;--ok:#166534;--err:#b91c1c;--radius:14px;--shadow:0 10px 30px rgba(2,8,23,.06)}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--ink)}
+    header{position:sticky;top:0;background:linear-gradient(180deg,#eef2ff,#f8fafc);padding:12px 16px;border-bottom:1px solid #e5e7eb}
+    h1{font-size:18px;margin:0}
+    .container{max-width:1100px;margin:20px auto;padding:0 16px}
+    .row{display:grid;grid-template-columns:1fr;gap:16px}
+    @media (min-width:900px){.row{grid-template-columns:2fr 1fr}}
+    .card{background:var(--card);border:1px solid #e5e7eb;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .card h2{font-size:16px;margin:0 0 12px 0}
+    .card .body{padding:16px}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    button{border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}
+    .btn{background:var(--pri);color:#fff;border-color:#1d4ed8}
+    .btn-ghost{background:#fff}
+    .btn[disabled]{opacity:.6;cursor:not-allowed}
+    input,select{border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;width:100%}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .product{border:1px solid #e5e7eb;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .product h3{font-size:15px;margin:0}
+    .badge{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #d1d5db;align-self:flex-start}
+    .price{font-weight:700}
+    .stack{display:flex;gap:8px;align-items:center}
+    .stack-col{display:flex;gap:8px;flex-direction:column}
+    .muted{color:var(--muted)}
+    .ok{color:var(--ok)}.err{color:var(--err)}
+    .list{display:flex;flex-direction:column;gap:10px}
+    .pill{border:1px dashed #e5e7eb;border-radius:999px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px}
+    .toast{position:fixed;inset:auto 16px 16px auto;background:#111827;color:#fff;padding:10px 14px;border-radius:12px;opacity:.96}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .kbd{font-family:inherit;border:1px solid #d1d5db;border-bottom-width:3px;border-radius:8px;padding:2px 6px;background:#fff}
+    .hr{height:1px;background:#e5e7eb;margin:12px 0}
+    details > summary{cursor:pointer}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container toolbar">
+      <h1>📱 PhoneShop</h1>
+      <span class="muted">· Minimal Frontend</span>
+      <span style="flex:1"></span>
+      <button id="registerBtn" class="btn-ghost" onclick="showRegister()">Register</button>
+      <button id="loginBtn" class="btn" onclick="showLogin()">Login</button>
+      <button id="logoutBtn" class="btn-ghost" style="display:none" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="container row">
+    <!-- PRODUCTS -->
+    <section class="card" id="productsCard">
+      <div class="body">
+        <div class="toolbar">
+          <h2 style="margin-right:auto">Products</h2>
+          <input id="q" placeholder="Search phones…" oninput="filterProducts()" />
+          <button class="btn-ghost" onclick="loadProducts()">Refresh</button>
+        </div>
+        <div class="hr"></div>
+        <div id="products" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- ORDER / STATUS -->
+    <aside class="card">
+      <div class="body stack-col">
+        <h2>Order</h2>
+        <div id="orderBox" class="muted">Choose a product to place an order.</div>
+
+        <div class="stack" id="orderActions" style="display:none; gap:8px; margin-top:6px">
+          <button class="btn" id="btnRequest" disabled>Request Delivery</button>
+          <button class="btn-ghost" id="btnCancel" disabled>Cancel Order</button>
+        </div>
+
+        <div class="hr"></div>
+        <h2>Latest status</h2>
+        <div id="statusBox" class="list"></div>
+        <div class="hr"></div>
+        <details>
+          <summary>Config</summary>
+          <div class="stack-col" style="margin-top:8px">
+            <label>API Base
+              <input id="apiBase" value="http://localhost:8080/store-app"
+                     placeholder="e.g. http://localhost:8080/store-app" onblur="saveApiBase()"/>
+            </label>
+            <label class="stack"><input type="checkbox" id="mockMode" onchange="toggleMock(this.checked)"/> Mock mode (no backend)</label>
+            <small class="muted">Token: <code id="tok" class="mono muted">(none)</code></small>
+          </div>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <template id="product-tpl">
+    <div class="product">
+      <img class="photo" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:10px;">
+      <div class="stack" style="justify-content:space-between">
+        <h3 class="name"></h3>
+        <span class="badge sku"></span>
+      </div>
+      <div class="muted">Brand · <span class="brand"></span></div>
+      <div class="price"></div>
+      <div class="stack">
+        <input class="qty" type="number" min="1" value="1" style="max-width:110px" />
+        <button class="btn buy">Buy</button>
+      </div>
+      <button class="btn-ghost" style="margin-top:4px" onclick="">View Detail</button>
+    </div>
+  </template>
+
+  <template id="status-tpl">
+    <div class="pill">
+      <span class="mono when"></span>
+      <span class="mono id"></span>
+      <span class="mono st"></span>
+    </div>
+  </template>
+
+  <!-- LOGIN DIALOG -->
+  <dialog id="dlg" style="border:none;border-radius:16px;width:min(520px,92vw);padding:0">
+    <div class="card">
+      <div class="body stack-col">
+        <h2>Login</h2>
+        <label>Username <input id="u" value="customer" /></label>
+        <label>Password <input id="p" type="password" value="COMP5348" /></label>
+        <div class="stack" style="justify-content:flex-end">
+          <button onclick="dlg.close()">Cancel</button>
+          <button class="btn" onclick="login()">Login</button>
+        </div>
+        <small class="muted">Per assignment spec: use <kbd class="kbd">customer / COMP5348</kbd> at demo time.</small>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" style="display:none"></div>
+
+  <!-- REGISTER -->
+  <dialog id="regDlg" style="border:none;border-radius:16px;width:min(520px,92vw);padding:0">
+    <div class="card">
+      <div class="body" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <h2>Register</h2>
+        <label>Username <input id="ru" /></label>
+        <label>Email <input id="re" type="email" /></label>
+        <label>Password <input id="rp" type="password" /></label>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button onclick="regDlg.close()">Cancel</button>
+          <button class="btn" onclick="register()">Create</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const regDlg = document.getElementById('regDlg');
+    function showRegister(){ regDlg.showModal(); }
+  </script>
+
+  <script>
+  // ======== CONFIG ========
+  const S = {
+    get API(){ return (localStorage.getItem('API_BASE')||'').replace(/\/$/,'') },
+    set API(v){ localStorage.setItem('API_BASE', v||'') },
+    get TOK(){ return localStorage.getItem('JWT')||'' },
+    set TOK(v){ localStorage.setItem('JWT', v||'') },
+    get MOCK(){ return localStorage.getItem('MOCK')==='1' },
+    set MOCK(b){ localStorage.setItem('MOCK', b?'1':'0') },
+    get BASIC(){ return localStorage.getItem('BASIC')||'' },
+    set BASIC(v){ localStorage.setItem('BASIC', v||'') },
+  }
+  const dlg = document.getElementById('dlg');
+  const toastEl = document.getElementById('toast');
+  const statusBox = document.getElementById('statusBox');
+
+  let lastOrderId = null;
+  let deliveryRequested = false;
+  let mockTimer = null; // 
+
+  const ORDER_INFO  = {};   // { [orderId]: { name, qty, productId, brand, price } }
+  const LAST_STATUS = {};   // { [orderId]: "CREATED" | "CONFIRMED" | ... }
+  const STATUS_ROWS = {};   // { [orderId]: HTMLElement }
+
+  function saveApiBase(){ S.API = document.getElementById('apiBase').value }
+  function toggleMock(on){ 
+    S.MOCK = !!on; 
+    tip('Mock mode: '+(on?'ON':'OFF')); 
+    if (mockTimer) { clearInterval(mockTimer); mockTimer = null; }
+  }
+  function tip(msg, ms=1800){ toastEl.textContent = msg; toastEl.style.display='block'; setTimeout(()=>toastEl.style.display='none', ms) }
+  function showLogin(){ dlg.showModal() }
+
+  // ======== AUTH ========
+  async function register(){
+    const username = document.getElementById('ru').value.trim();
+    const email    = document.getElementById('re').value.trim();
+    const password = document.getElementById('rp').value;
+
+    if(!username || !email || !password){
+      alert('Please fill username, email and password.');
+      return;
+    }
+
+    try{
+      const res = await fetch((S.API||'') + '/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, email })
+      });
+      if(!res.ok){ const txt = await res.text(); throw new Error(txt || ('HTTP '+res.status)); }
+      const data = await res.json();
+      alert(data.message || 'Registered successfully!');
+    }catch(e){ alert('Register failed: ' + e.message); console.error(e); }
+  }
+
+  async function login(){
+    const username = document.getElementById('u').value.trim();
+    const password = document.getElementById('p').value;
+
+    try{
+      const res = await fetch((S.API||'') + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      if(!res.ok){ const txt = await res.text(); alert('Login failed: ' + (txt || res.status)); return; }
+
+      const data = await res.json(); // { message, username, email }
+      S.BASIC = 'Basic ' + btoa(username + ':' + password);
+      S.TOK = '';
+
+      document.getElementById('tok').textContent = `(basic) ${data.username || username}`;
+      document.getElementById('loginBtn').style.display='none';
+      document.getElementById('logoutBtn').style.display='inline-flex';
+      const regBtn = document.getElementById('registerBtn'); if(regBtn) regBtn.style.display='none';
+
+      dlg.close();
+      tip(data.message || 'Logged in');
+      await loadProducts();
+      document.querySelectorAll('.buy').forEach(b => b.disabled = false);
+    }catch(e){ console.error(e); alert('Login error: ' + e.message); }
+  }
+
+  function logout(){
+    S.TOK=''; S.BASIC='';
+    document.getElementById('tok').textContent='(none)';
+    document.getElementById('loginBtn').style.display='inline-flex';
+    document.getElementById('logoutBtn').style.display='none';
+    const regBtn = document.getElementById('registerBtn'); if(regBtn) regBtn.style.display='inline-flex';
+    document.querySelectorAll('.buy').forEach(b => b.disabled = true);
+    tip('Logged out');
+  }
+
+  // ======== API HELPER ========
+  async function api(path, opt={}){
+    if(S.MOCK) return mockApi(path, opt);
+    const headers = Object.assign({'Content-Type':'application/json'}, opt.headers||{});
+    if(S.BASIC) headers['Authorization'] = S.BASIC;
+    else if(S.TOK) headers['Authorization'] = 'Bearer '+S.TOK;
+    const r = await fetch(S.API+path, Object.assign({}, opt, {headers}));
+    if(!r.ok){
+      const ct = r.headers.get('content-type')||'';
+      let errorMessage = `HTTP ${r.status}`;
+
+      try {
+        if(ct.includes('json')){
+          // Parse JSON error response
+          const errData = await r.json();
+          errorMessage = errData.message || errData.error || errData.details || errorMessage;
+        } else {
+          // Parse text error response
+          const text = await r.text();
+          errorMessage = text || errorMessage;
+        }
+      } catch(parseErr) {
+        // If parsing fails, use the status code message
+        console.warn('[api] Failed to parse error response:', parseErr);
+      }
+
+      throw new Error(errorMessage);
+    }
+    const ct = r.headers.get('content-type')||'';
+    return ct.includes('json') ? r.json() : r.text();
+  }
+
+  // ======== DELIVERY CONFIG & HELPERS ========
+  const DELIVERY = { BASE: 'http://localhost:8082/delivery-service' };
+
+  async function requestDelivery(orderId){
+    const r = await fetch(`${DELIVERY.BASE}/request`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ orderId })
+    });
+    if(!r.ok){ const t = await r.text(); throw new Error('Delivery request failed: ' + t); }
+  }
+
+  async function pollDelivery(orderId){
+    try{
+      const r = await fetch(`${DELIVERY.BASE}/status/${orderId}`, { method:'GET' });
+      if(!r.ok) throw new Error('delivery status error');
+      const data = await r.json(); // { orderId, status }
+      addStatusRow(orderId, data.status || 'UNKNOWN');
+      if(!['DELIVERED','FAILED','CANCELLED'].includes((data.status||'').toUpperCase())){
+        setTimeout(()=>pollDelivery(orderId), 3000);
+      }
+    }catch(e){ console.warn(e); setTimeout(()=>pollDelivery(orderId), 4000); }
+  }
+
+  async function loadProducts(){
+    const grid = document.getElementById('products');
+    grid.innerHTML = '<div class="muted">Loading…</div>';
+
+    try{
+      let items = [];
+
+      try {
+        items = await api('/api/products', { method:'GET', headers:{ 'Accept':'application/json' }});
+        console.debug('[products] from API:', items?.length);
+      } catch (apiErr) {
+        console.warn('[products] API failed, fallback to local JSON:', apiErr);
+
+        try {
+          const r = await fetch('products.json', { cache:'no-store' });
+          if (r.ok) items = await r.json();
+        } catch(localErr){
+          console.error('[products] local json failed:', localErr);
+          items = [];
+        }
+      }
+
+      if (!Array.isArray(items)) items = [];
+      renderProducts(items);
+    }catch(e){
+      console.error(e);
+      grid.innerHTML = '<div class="err">Failed to load products.</div>';
+    }
+  }
+
+  function renderProducts(items){
+    const grid = document.getElementById('products');
+    grid.innerHTML='';
+    const tpl = document.getElementById('product-tpl').content;
+
+    const resolveImage = (u, name) => {
+      if (!u) return 'https://placehold.co/440x300?text=' + encodeURIComponent(name||'Image');
+      if (/^https?:\/\//i.test(u)) return u;
+      return `${S.API}/images/${u}`;
+    };
+
+    (items||[]).forEach(p=>{
+      const node = document.importNode(tpl,true);
+
+      const name = p.name || p.title || 'Untitled';
+      node.querySelector('.name').textContent  = name;
+
+      const cat = p.category || p.brand || p.maker || p.vendor || '—';
+      if(node.querySelector('.brand'))    node.querySelector('.brand').textContent = cat;
+      if(node.querySelector('.category')) node.querySelector('.category').textContent = cat;
+
+      const dbId = (p.id ?? p._id);
+      const sku  = p.productId || p.sku || dbId || 'ID';
+      if(node.querySelector('.sku')){
+        node.querySelector('.sku').textContent = sku;
+        if(p.createdAt) node.querySelector('.sku').title = 'Created at ' + p.createdAt;
+      }
+
+      const priceVal = (p.price != null ? p.price : (p.unitPrice ?? p.cost ?? 0));
+      const priceEl = node.querySelector('.price');
+      if(priceEl) priceEl.textContent = '$' + String(priceVal);
+
+      const img = node.querySelector('.photo');
+      if (img) {
+        img.src = resolveImage(p.image, name);
+        img.alt = name;
+        img.onerror = () => { img.src = 'https://placehold.co/440x300?text=Image+Not+Found'; };
+      }
+
+      const qtyEl = node.querySelector('.qty');
+      const btn = node.querySelector('.buy');
+      if(btn){
+        btn.disabled = !S.BASIC; 
+        const qty  = ()=>Number(qtyEl?.value || 1);
+        const meta = { name, brand: cat, price: priceVal };
+        const bizCode = p.productId || String(dbId);        
+        btn.onclick  = ()=>placeOrder(bizCode, qty(), meta); 
+      }
+
+      const detailBtn = node.querySelector('.btn-ghost');
+      if (detailBtn) {
+        detailBtn.onclick = () => viewDetailByCode(p.productId || String(dbId));
+      }
+
+      grid.appendChild(node);
+    });
+  }
+
+  function filterProducts(){
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    Array.from(document.querySelectorAll('#products .product')).forEach(card=>{
+      const name  = (card.querySelector('.name')?.textContent||'').toLowerCase();
+      const catOrBrand = ((card.querySelector('.category')?.textContent||card.querySelector('.brand')?.textContent)||'').toLowerCase();
+      card.style.display = (name.includes(q) || catOrBrand.includes(q)) ? '' : 'none';
+    });
+  }
+
+  // ======== ORDER ========
+  async function placeOrder(productId, quantity, meta){
+    if(!S.BASIC){ tip('Please login first', 1800); return }
+    if(productId == null){ tip('Product id missing'); return }
+    const orderBox = document.getElementById('orderBox');
+
+    const actions = document.getElementById('orderActions');
+    const btnReq  = document.getElementById('btnRequest');
+    const btnCancel = document.getElementById('btnCancel');
+
+    orderBox.innerHTML = '<span class="muted">Placing order…</span>';
+    deliveryRequested = false;
+    lastOrderId = null;
+
+    if (mockTimer) { clearInterval(mockTimer); mockTimer = null; }
+
+    try{
+      const payload = {productId, quantity: Math.max(1, Number(quantity)||1)};
+      const data = await api('/api/orders', {method:'POST', body: JSON.stringify(payload)});
+      const orderId = data.id || data.orderId;
+      lastOrderId = orderId;
+
+      orderBox.innerHTML = `<div class="stack-col"><div>Order created</div><div class="mono"># ${orderId||'(unknown)'}</div><small class="muted">You can cancel <u>before</u> requesting delivery.</small></div>`;
+      tip('Order created');
+
+      actions.style.display = 'flex';
+      btnReq.disabled = !orderId;
+      btnCancel.disabled = !orderId;
+
+      ORDER_INFO[orderId] = Object.assign({ qty: quantity, productId }, (typeof meta==='object' && meta) || {});
+      const initStatus = (data.status || data.deliveryStatus || 'CREATED');
+      addStatusRow(orderId, initStatus);
+
+
+      // "Request Delivery" button handler
+      btnReq.onclick = async () => {
+        if (deliveryRequested || !lastOrderId) return;
+        deliveryRequested = true;
+        btnReq.disabled = true;
+
+        try {
+          await startDeliveryTracking(lastOrderId);
+          tip('Delivery requested');
+          // Once delivery requested, can't cancel
+          btnCancel.disabled = true;
+        } catch (e) {
+          console.error(e);
+          tip('Delivery request failed', 2200);
+          deliveryRequested = false;
+          btnReq.disabled = false;
+          // If delivery request failed, can still cancel
+          btnCancel.disabled = false;
+        }
+      };
+
+      // "Cancel Order" button handler
+      btnCancel.onclick = async () => {
+        if (!lastOrderId) return;
+
+        const confirmed = confirm(`Cancel order #${lastOrderId}?\n\nThis will rollback the stock reservation and refund if payment was made.`);
+        if (!confirmed) return;
+
+        btnCancel.disabled = true;
+        orderBox.innerHTML = '<span class="muted">Cancelling order…</span>';
+
+        try {
+          await api(`/api/orders/${lastOrderId}`, { method: 'DELETE' });
+
+          orderBox.innerHTML = `<div class="ok">
+            <div style="font-weight:600">Order Cancelled</div>
+            <div style="margin-top:4px;font-size:14px">Order #${lastOrderId} has been cancelled successfully.</div>
+          </div>`;
+
+          tip('Order cancelled successfully', 2000);
+          addStatusRow(lastOrderId, 'CANCELLED');
+
+          // Hide action buttons after cancellation
+          actions.style.display = 'none';
+          lastOrderId = null;
+          deliveryRequested = false;
+        } catch (e) {
+          console.error('[cancelOrder] Error:', e);
+
+          let errorMsg = e.message || 'Unknown error occurred';
+          if(errorMsg.startsWith('500:') || errorMsg.startsWith('400:') || errorMsg.startsWith('404:')){
+            errorMsg = errorMsg.substring(errorMsg.indexOf(':') + 1).trim();
+          }
+
+          orderBox.innerHTML = `<div class="err">
+            <div style="font-weight:600">Cancel Failed</div>
+            <div style="margin-top:4px;font-size:14px">${errorMsg}</div>
+          </div>`;
+
+          tip('Cancel failed: ' + errorMsg, 3000);
+          btnCancel.disabled = false;
+        }
+      };
+
+    }catch(e){
+      console.error('[placeOrder] Error:', e);
+
+      // Extract the error message
+      let errorMsg = e.message || 'Unknown error occurred';
+
+      // Clean up the message if it has HTTP status prefix
+      if(errorMsg.startsWith('500:') || errorMsg.startsWith('400:') || errorMsg.startsWith('404:')){
+        errorMsg = errorMsg.substring(errorMsg.indexOf(':') + 1).trim();
+      }
+
+      // Display detailed error message to user
+      const displayMsg = errorMsg || 'Order processing failed. Please try again.';
+      orderBox.innerHTML = `<div class="err">
+        <div style="font-weight:600">Order Failed</div>
+        <div style="margin-top:4px;font-size:14px">${displayMsg}</div>
+      </div>`;
+
+      tip('Order failed: ' + (errorMsg.length > 40 ? errorMsg.substring(0, 40) + '...' : errorMsg), 3000);
+
+      // Reset UI state
+      actions.style.display = 'none';
+    }
+  }
+
+  function addStatusRow(orderId, status){
+    const key  = String(orderId);
+    const info = ORDER_INFO[key] || {};
+    const s    = (status || 'UNKNOWN').toUpperCase();
+
+    if (!STATUS_ROWS[key]) document.querySelectorAll(`[data-oid="${key}"]`).forEach(el => el.remove());
+
+    let row = STATUS_ROWS[key];
+    if(!row){
+      const tpl = document.getElementById('status-tpl').content;
+      row = document.importNode(tpl,true).firstElementChild;
+      row.dataset.oid = key;
+      STATUS_ROWS[key] = row;
+      statusBox.prepend(row);
+    }
+    row.querySelector('.when').textContent = new Date().toLocaleTimeString();
+    row.querySelector('.id').textContent   = `#${orderId} · ${(info.name||'Item')} x${info.qty||'?'}`;
+    row.querySelector('.st').textContent   = s;
+
+    LAST_STATUS[key] = s;
+  }
+
+  async function pollOrder(orderId){
+    try{
+      const data = await api(`/api/orders/${orderId}`, {method:'GET'});
+      const s = (data.status || data.deliveryStatus || 'CREATED').toUpperCase();
+      if (LAST_STATUS[orderId] !== s) addStatusRow(orderId, s);
+      if(!['DELIVERED','FAILED','CANCELLED'].includes(s)) setTimeout(()=>pollOrder(orderId), 3000);
+    }catch(e){ console.warn(e); setTimeout(()=>pollOrder(orderId), 4000); }
+  }
+
+  // ======== 点击 Request 后才启动的统一追踪函数 ========
+  async function startDeliveryTracking(orderId){
+    if (S.MOCK) {
+      // 纯前端模拟：只有点击后才推进阶段
+      const stages = ['RECEIVED','PICKED_UP','IN_TRANSIT','DELIVERED'];
+      let i = 0;
+      addStatusRow(orderId, stages[i]);
+      if (mockTimer) clearInterval(mockTimer);
+      mockTimer = setInterval(() => {
+        i++;
+        addStatusRow(orderId, stages[i]);
+        if (i >= stages.length - 1) {
+          clearInterval(mockTimer);
+          mockTimer = null;
+        }
+      }, 3000);
+    } else {
+      // real backend
+      await requestDelivery(orderId);
+      pollDelivery(orderId); 
+      // if need read all the detail
+      // pollOrder(orderId);
+    }
+  }
+
+  async function viewDetailByCode(productId){
+    try{
+      const d = await api(`/api/products/${encodeURIComponent(productId)}`, { method:'GET', headers:{ 'Accept':'application/json' }});
+      alert(`Product: ${d?.name || productId}\nStock: ${d?.availableStock ?? 'N/A'}\nPrice: $${d?.price ?? 'N/A'}`);
+    }catch(e){
+      console.error(e);
+      alert('Load detail failed: ' + e.message);
+    }
+  }
+
+  // ======== MOCK BACKEND ========
+  async function mockApi(path, opt={}){
+    await new Promise(r=>setTimeout(r, 300));
+    if(path.startsWith('/api/auth/login')) return { token: 'mock-'+Math.random().toString(36).slice(2) }
+    if(path.startsWith('/api/products')){
+      return [
+        {id:101, title:'Pixel 9', brand:'Google', price:1199, sku:'GO-P9', image:'pixel.jpg', productId:'P001'},
+        {id:102, title:'iPhone 16', brand:'Apple',  price:1599, sku:'AP-16', image:'iphone17.png', productId:'P002'},
+        {id:103, title:'Galaxy S25', brand:'Samsung', price:1499, sku:'SS-S25', image:'galaxy.jpg', productId:'P003'}
+      ]
+    }
+    if(path.startsWith('/api/orders') && (opt.method||'GET').toUpperCase()==='POST'){
+      return { orderId: Math.floor(100000+Math.random()*900000), status:'CREATED' }
+    }
+    if(path.startsWith('/api/orders/')){
+      // mock,pollOrder
+      const stages=['RECEIVED','PICKED_UP','IN_TRANSIT','DELIVERED'];
+      const idx = Math.min(3, Math.floor((Date.now()/3000)%4));
+      return { id: Number(path.split('/').pop()), status: stages[idx] }
+    }
+    throw new Error('mock 404 '+path)
+  }
+
+  // ======== INIT ========
+  (function init(){
+    document.getElementById('apiBase').value = S.API || 'http://localhost:8080/store-app';
+    document.getElementById('mockMode').checked = S.MOCK;
+
+    if (!S.API) S.API = document.getElementById('apiBase').value;
+
+    document.getElementById('tok').textContent =
+      S.BASIC ? '(basic)' :
+      (S.TOK ? (S.TOK.slice(0,24)+'…') : '(none)');
+
+    const loggedIn = !!S.BASIC || !!S.TOK;
+    document.getElementById('loginBtn').style.display  = loggedIn ? 'none' : 'inline-flex';
+    document.getElementById('logoutBtn').style.display = loggedIn ? 'inline-flex' : 'none';
+    const regBtn = document.getElementById('registerBtn');
+    if(regBtn) regBtn.style.display = loggedIn ? 'none' : 'inline-flex';
+
+    loadProducts().then(()=>{
+      document.querySelectorAll('.buy').forEach(b => b.disabled = !S.BASIC);
+    });
+  })()
+  </script>
+</body>
+</html>
